@@ -10,6 +10,9 @@ import type { DecayState } from '../logic/decay';
  * createObjectView()만 바꾸면 된다. 게임 로직은 건드릴 필요 없음.
  */
 export interface ObjectView {
+  /** 현재 화면 위치 (사물 중심) */
+  readonly x: number;
+  readonly y: number;
   /** 분해 상태에 맞게 외형을 갱신 */
   setDecayState(state: DecayState): void;
   /** 클릭 콜백 등록 */
@@ -18,6 +21,8 @@ export interface ObjectView {
   playCollected(): void;
   /** 잘못 클릭했을 때 연출 */
   playWrong(): void;
+  /** 지정 위치로 이동 (떠내려감 등) */
+  moveTo(x: number, y: number, durationMs: number): void;
   destroy(): void;
 }
 
@@ -49,6 +54,14 @@ export class RectObjectView implements ObjectView {
 
     this.container = scene.add.container(x, y, [this.rect, label]);
     this.rect.setInteractive({ useHandCursor: true });
+  }
+
+  get x(): number {
+    return this.container.x;
+  }
+
+  get y(): number {
+    return this.container.y;
   }
 
   setDecayState(state: DecayState): void {
@@ -95,6 +108,16 @@ export class RectObjectView implements ObjectView {
       yoyo: true,
       repeat: 2,
       onComplete: () => this.rect.setX(0),
+    });
+  }
+
+  moveTo(x: number, y: number, durationMs: number): void {
+    this.scene.tweens.add({
+      targets: this.container,
+      x,
+      y,
+      duration: durationMs,
+      ease: 'Sine.easeInOut',
     });
   }
 
