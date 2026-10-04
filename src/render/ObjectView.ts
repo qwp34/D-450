@@ -1,0 +1,114 @@
+import Phaser from 'phaser';
+import type { ObjectDef } from '../config/objects';
+import type { DecayState } from '../logic/decay';
+
+/**
+ * 사물 하나의 "보이는 부분"만 담당하는 인터페이스.
+ *
+ * GameScene은 이 인터페이스만 사용하므로, 나중에 도트 스프라이트로 바꿀 때는
+ * 이 인터페이스를 구현하는 새 클래스(예: SpriteObjectView)를 만들고
+ * createObjectView()만 바꾸면 된다. 게임 로직은 건드릴 필요 없음.
+ */
+export interface ObjectView {
+  /** 분해 상태에 맞게 외형을 갱신 */
+  setDecayState(state: DecayState): void;
+  /** 클릭 콜백 등록 */
+  onClick(handler: () => void): void;
+  /** 수거 성공 연출 후 화면에서 제거 */
+  playCollected(): void;
+  /** 잘못 클릭했을 때 연출 */
+  playWrong(): void;
+  destroy(): void;
+}
+
+export const OBJECT_SIZE = 96;
+
+/** 프로토타입용: 색깔 네모 + 이름 라벨 */
+export class RectObjectView implements ObjectView {
+  private readonly scene: Phaser.Scene;
+  private readonly container: Phaser.GameObjects.Container;
+  private readonly rect: Phaser.GameObjects.Rectangle;
+  private readonly baseColor: number;
+  private readonly decayColor: number;
+
+  constructor(scene: Phaser.Scene, def: ObjectDef, x: number, y: number) {
+    this.scene = scene;
+    this.baseColor = def.color;
+    this.decayColor = Phaser.Display.Color.IntegerToColor(def.color).darken(45).color;
+
+    this.rect = scene.add
+      .rectangle(0, 0, OBJECT_SIZE, OBJECT_SIZE, this.baseColor)
+      .setStrokeStyle(2, 0x000000, 0.4);
+    const label = scene.add
+      .text(0, OBJECT_SIZE / 2 + 16, def.name, {
+        fontFamily: 'sans-serif',
+        fontSize: '16px',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5);
+
+    this.container = scene.add.container(x, y, [this.rect, label]);
+    this.rect.setInteractive({ useHandCursor: true });
+  }
+
+  setDecayState(state: DecayState): void {
+    switch (state) {
+      case 'intact':
+        this.rect.setFillStyle(this.baseColor);
+        this.container.setAlpha(1);
+        this.container.setVisible(true);
+        break;
+      case 'decaying':
+        this.rect.setFillStyle(this.decayColor);
+        this.container.setAlpha(0.5);
+        this.container.setVisible(true);
+        break;
+      case 'gone':
+        this.container.setVisible(false);
+        this.rect.disableInteractive();
+        break;
+    }
+  }
+
+  onClick(handler: () => void): void {
+    this.rect.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, handler);
+  }
+
+  playCollected(): void {
+    this.rect.disableInteractive();
+    this.scene.tweens.add({
+      targets: this.container,
+      y: this.container.y - 40,
+      alpha: 0,
+      scale: 0.6,
+      duration: 250,
+      ease: 'Quad.easeIn',
+      onComplete: () => this.container.setVisible(false),
+    });
+  }
+
+  playWrong(): void {
+    this.scene.tweens.add({
+      targets: this.rect,
+      x: { from: -6, to: 6 },
+      duration: 50,
+      yoyo: true,
+      repeat: 2,
+      onComplete: () => this.rect.setX(0),
+    });
+  }
+
+  destroy(): void {
+    this.container.destroy();
+  }
+}
+
+/** 렌더링 구현 선택 지점. 스프라이트로 교체할 때 여기만 바꾼다. */
+export function createObjectView(
+  scene: Phaser.Scene,
+  def: ObjectDef,
+  x: number,
+  y: number,
+): ObjectView {
+  return new RectObjectView(scene, def, x, y);
+}
