@@ -76,6 +76,7 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     this.load.image('beach', 'backgrounds/beach.png');
+    this.load.image('beach-parasol', 'backgrounds/beach-parasol.png');
     preloadObjectSprites(this);
   }
 
@@ -95,6 +96,8 @@ export class GameScene extends Phaser.Scene {
     this.add.image(0, 0, 'beach').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(-1);
     this.createHud();
     this.createObjects();
+    // 전경은 클릭을 받지 않아 뒤에 놓인 쓰레기도 수거할 수 있다.
+    this.add.image(362, 258, 'beach-parasol').setOrigin(0).setDisplaySize(450, 420).setDepth(2);
     this.showStartPrompt();
 
     this.input.keyboard?.on('keydown-M', () => this.toggleMute());
@@ -199,7 +202,8 @@ export class GameScene extends Phaser.Scene {
         fontSize: FONT_SIZE.body,
         color: '#a8c5b5',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(HUD_DEPTH);
     for (const t of [this.dayText, this.scoreText, this.timeLeftText, this.feedbackText]) t.setDepth(HUD_DEPTH);
     this.updateScoreText();
   }
