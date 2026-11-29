@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { FONT, FONT_BOLD, FONT_SIZE } from '../config/fonts';
 import {
+  END_GAME_DAYS,
   GAME_DURATION_MS,
   GAME_HEIGHT,
   GAME_WIDTH,
@@ -62,6 +63,8 @@ export class GameScene extends Phaser.Scene {
   private entities: ObjectEntity[] = [];
   private elapsedMs = 0;
   private gameDays = 0;
+  private sunlight!: Phaser.GameObjects.Rectangle;
+  private parasolShadow!: Phaser.GameObjects.Ellipse;
   private running = false;
   private score = 0;
   private nextMilestone = 0;
@@ -99,6 +102,12 @@ export class GameScene extends Phaser.Scene {
     ]);
 
     this.add.image(0, 0, 'beach').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(-1);
+    this.sunlight = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xffbc78)
+      .setOrigin(0).setDepth(-0.8);
+    this.parasolShadow = this.add.ellipse(590, 548, 265, 58, 0x594637, 0.19)
+      .setDepth(-0.5);
+    this.updateSunlight();
+
     this.createHud();
     this.createObjects();
     // 불투명한 천만 뒤의 사물을 가린다. 선베드 다리 사이의 빈 공간은 클릭할 수 있다.
@@ -120,6 +129,7 @@ export class GameScene extends Phaser.Scene {
     const nextGameDays = elapsedMsToGameDays(this.elapsedMs);
     const deltaDays = nextGameDays - this.gameDays;
     this.gameDays = nextGameDays;
+    this.updateSunlight();
 
     for (const entity of this.entities) {
       if (entity.collected || entity.state === 'gone') continue;
@@ -146,6 +156,22 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.elapsedMs >= GAME_DURATION_MS) this.finish();
+  }
+
+  /** 100년을 한 번의 아침→한낮→노을 변화로 압축한다. */
+  private updateSunlight(): void {
+    const progress = Math.log1p(this.gameDays) / Math.log1p(END_GAME_DAYS);
+    const sunAngle = Math.PI * progress;
+    const elevation = Math.sin(sunAngle);
+    if (progress < 0.5) {
+      this.sunlight.setFillStyle(0xffbd78, 0.20 * (1 - elevation));
+    } else {
+      this.sunlight.setFillStyle(0xea795f, 0.33 * (1 - elevation));
+    }
+    const offset = Math.cos(sunAngle);
+    this.parasolShadow.setX(585 + 65 * offset)
+      .setScale(1.25 - 0.52 * elevation, 1 - 0.20 * elevation)
+      .setAngle(-12 * offset);
   }
 
   private updateWeather(): void {
