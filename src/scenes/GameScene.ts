@@ -5,7 +5,6 @@ import {
   GAME_DURATION_MS,
   GAME_HEIGHT,
   GAME_WIDTH,
-  PLAY_AREA,
   RAIN_START_MAX_MS,
   RAIN_START_MIN_MS,
   SCORE_COLLECT,
@@ -16,7 +15,7 @@ import { getDecayState, type DecayState } from '../logic/decay';
 import { elapsedMsToGameDays, formatGameDay } from '../logic/time';
 import { DAYS_PER_YEAR } from '../config/objects';
 import { RAIN, WeatherTimeline, type WeatherContext, type WeatherEvent } from '../logic/weather';
-import { createObjectView, OBJECT_SIZE, type ObjectView } from '../render/ObjectView';
+import { createObjectView, type ObjectView } from '../render/ObjectView';
 import { preloadObjectSprites } from '../render/SpriteObjectView';
 import { createWeatherView, type WeatherView } from '../render/WeatherView';
 import type { ResultData } from './ResultScene';
@@ -47,8 +46,14 @@ const MILESTONE_YEARS = [1, 10, 50] as const;
 /** 남은 시간이 이 초 이하가 되면 매초 경고음 + 빨간 글씨 */
 const WARNING_SECONDS = 5;
 
-/** 떠내려간 사물이 다른 사물과 겹치지 않도록 유지할 최소 중심 거리 */
-const RELOCATE_MIN_GAP = OBJECT_SIZE * 1.3;
+// 800×600 해변 그림 기준. 종류별 후보는 서로 떨어져 있고 비가 올 때도 재사용한다.
+const BEACH_SPOTS: Record<string, { x: number; y: number }[]> = {
+  banana:     [{ x: 86, y: 183 }, { x: 160, y: 401 }],
+  newspaper:  [{ x: 217, y: 323 }, { x: 95, y: 347 }],
+  plasticBag: [{ x: 260, y: 240 }, { x: 442, y: 171 }, { x: 367, y: 337 }],
+  aluminumCan: [{ x: 457, y: 313 }, { x: 707, y: 312 }],
+  petBottle:  [{ x: 603, y: 188 }, { x: 529, y: 335 }, { x: 623, y: 249 }],
+};
 const RELOCATE_TWEEN_MS = 500;
 /** HUD 텍스트는 날씨 파티클(depth 10~11)보다 위에 그린다 */
 const HUD_DEPTH = 20;
@@ -96,8 +101,10 @@ export class GameScene extends Phaser.Scene {
     this.add.image(0, 0, 'beach').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(-1);
     this.createHud();
     this.createObjects();
-    // 전경은 클릭을 받지 않아 뒤에 놓인 쓰레기도 수거할 수 있다.
-    this.add.image(362, 258, 'beach-parasol').setOrigin(0).setDisplaySize(450, 420).setDepth(2);
+    // 불투명한 천만 뒤의 사물을 가린다. 선베드 다리 사이의 빈 공간은 클릭할 수 있다.
+    this.add.image(392, 285, 'beach-parasol')
+      .setOrigin(0).setDisplaySize(450, 420).setDepth(2)
+      .setInteractive({ pixelPerfect: true, alphaTolerance: 96 });
     this.showStartPrompt();
 
     this.input.keyboard?.on('keydown-M', () => this.toggleMute());
@@ -169,20 +176,13 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
-  /** 다른 사물과 겹치지 않는 랜덤 위치로 이동. 적당한 자리가 없으면 마지막 후보로 이동. */
+  /** 현재 위치를 제외한 같은 종류의 다른 해변 단서로 이동. */
   private relocate(entity: ObjectEntity): void {
-    const others = this.entities.filter((e) => e !== entity && !e.collected && e.state !== 'gone');
-    let x = entity.view.x;
-    let y = entity.view.y;
-    for (let attempt = 0; attempt < 30; attempt++) {
-      x = Phaser.Math.Between(PLAY_AREA.left, PLAY_AREA.right);
-      y = Phaser.Math.Between(PLAY_AREA.top, PLAY_AREA.bottom);
-      const clear = others.every(
-        (o) => Phaser.Math.Distance.Between(x, y, o.view.x, o.view.y) >= RELOCATE_MIN_GAP,
-      );
-      if (clear) break;
-    }
-    entity.view.moveTo(x, y, RELOCATE_TWEEN_MS);
+    const candidates = BEACH_SPOTS[entity.def.id].filter(
+      (spot) => spot.x !== entity.view.x || spot.y !== entity.view.y,
+    );
+    const next = Phaser.Utils.Array.GetRandom(candidates);
+    entity.view.moveTo(next.x, next.y, RELOCATE_TWEEN_MS);
   }
 
   private createHud(): void {
@@ -209,11 +209,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createObjects(): void {
-    const spacing = GAME_WIDTH / (OBJECTS.length + 1);
-    const y = GAME_HEIGHT / 2;
-
-    OBJECTS.forEach((def, i) => {
-      const view = createObjectView(this, def, spacing * (i + 1), y);
+    OBJECTS.forEach((def) => {
+      const { x, y } = Phaser.Utils.Array.GetRandom(BEACH_SPOTS[def.id]);
+      const view = createObjectView(this, def, x, y);
       const entity: ObjectEntity = {
         def,
         view,

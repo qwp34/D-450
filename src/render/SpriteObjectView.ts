@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { FONT, FONT_SIZE } from '../config/fonts';
 import type { ObjectDef } from '../config/objects';
 import type { DecayState } from '../logic/decay';
 import { OBJECT_SIZE } from '../config/game';
@@ -10,7 +9,7 @@ import type { ObjectView } from './ObjectView';
  * public/sprites/{id}.png 에 FRAME_SIZE×FRAME_SIZE 프레임이 가로로 SPRITE_FRAMES개 있어야 한다.
  * (tools/sprite_from_ai.py 로 만든 파일이 이 규격)
  */
-export const SPRITE_IDS: readonly string[] = ['banana'];
+export const SPRITE_IDS: readonly string[] = ['banana', 'newspaper', 'plasticBag', 'aluminumCan', 'petBottle'];
 
 export const FRAME_SIZE = 32;
 /** 멀쩡 → 낡음 → 부패중 → 거의 사라짐 */
@@ -30,7 +29,7 @@ export function preloadObjectSprites(scene: Phaser.Scene): void {
   }
 }
 
-/** 32px 도트를 OBJECT_SIZE(96px)로 정수배 확대. pixelArt 모드라 흐려지지 않는다. */
+/** 32px 도트를 OBJECT_SIZE(64px)로 정수배 확대. pixelArt 모드라 흐려지지 않는다. */
 const SCALE = OBJECT_SIZE / FRAME_SIZE;
 
 export class SpriteObjectView implements ObjectView {
@@ -42,12 +41,9 @@ export class SpriteObjectView implements ObjectView {
   constructor(scene: Phaser.Scene, def: ObjectDef, x: number, y: number) {
     this.scene = scene;
     this.sprite = scene.add.sprite(0, 0, spriteKey(def.id), 0).setScale(SCALE);
-    const label = scene.add
-      .text(0, OBJECT_SIZE / 2 + 16, def.name, { fontFamily: FONT, fontSize: FONT_SIZE.body, stroke: '#24353b', strokeThickness: 3, color: '#ffffff' })
-      .setOrigin(0.5);
-    this.container = scene.add.container(x, y, [this.sprite, label]);
-    // 투명한 부분을 눌러도 수거되게 프레임 전체를 클릭 영역으로 쓴다
-    this.sprite.setInteractive({ useHandCursor: true });
+    this.container = scene.add.container(x, y, [this.sprite]);
+    // 빈 픽셀로 정답 위치를 알아낼 수 없게 현재 프레임의 알파를 검사한다.
+    this.sprite.setInteractive({ pixelPerfect: true, alphaTolerance: 96 });
   }
 
   get x(): number {

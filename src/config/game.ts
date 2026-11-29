@@ -3,8 +3,8 @@ import { DAYS_PER_YEAR } from './objects';
 export const GAME_WIDTH = 800;
 export const GAME_HEIGHT = 600;
 
-/** 사물 한 개가 화면에서 차지하는 크기 (px). 32px 도트를 3배 확대한 값. */
-export const OBJECT_SIZE = 96;
+/** 사물 한 개가 화면에서 차지하는 크기 (px). 32px 도트를 2배 확대한 값. */
+export const OBJECT_SIZE = 64;
 
 /** 실제 플레이 시간 (ms) */
 export const GAME_DURATION_MS = 60_000;
