@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FONT, FONT_SIZE } from '../config/fonts';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game';
 import type { WeatherEvent } from '../logic/weather';
 
@@ -54,8 +55,8 @@ export function createWeatherView(scene: Phaser.Scene, event: WeatherEvent): Wea
   const effect = createWeatherEffect(scene, event);
   const label = scene.add
     .text(GAME_WIDTH / 2, 96, event.label, {
-      fontFamily: 'sans-serif',
-      fontSize: '22px',
+      fontFamily: FONT,
+      fontSize: FONT_SIZE.body,
       color: '#bfe3ff',
       backgroundColor: '#00000066',
       padding: { x: 12, y: 4 },

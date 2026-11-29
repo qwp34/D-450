@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { FONT, FONT_BOLD, FONT_SIZE } from '../config/fonts';
 import {
   GAME_DURATION_MS,
   GAME_HEIGHT,
@@ -12,6 +14,7 @@ import {
 import { OBJECTS, type ObjectDef } from '../config/objects';
 import { getDecayState, type DecayState } from '../logic/decay';
 import { elapsedMsToGameDays, formatGameDay } from '../logic/time';
+import { DAYS_PER_YEAR } from '../config/objects';
 import { RAIN, WeatherTimeline, type WeatherContext, type WeatherEvent } from '../logic/weather';
 import { createObjectView, OBJECT_SIZE, type ObjectView } from '../render/ObjectView';
 import { createWeatherView, type WeatherView } from '../render/WeatherView';
@@ -32,9 +35,14 @@ interface ObjectEntity {
 }
 
 const TEXT_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: 'sans-serif',
+  fontFamily: FONT,
   color: '#ffffff',
 };
+
+/** 카운터가 이 연수를 넘는 순간 "쿵" 하고 강조한다 */
+const MILESTONE_YEARS = [1, 10, 50] as const;
+/** 남은 시간이 이 초 이하가 되면 매초 경고음 + 빨간 글씨 */
+const WARNING_SECONDS = 5;
 
 /** 떠내려간 사물이 다른 사물과 겹치지 않도록 유지할 최소 중심 거리 */
 const RELOCATE_MIN_GAP = OBJECT_SIZE * 1.3;
@@ -48,6 +56,8 @@ export class GameScene extends Phaser.Scene {
   private gameDays = 0;
   private running = false;
   private score = 0;
+  private nextMilestone = 0;
+  private lastSecondsLeft = 0;
 
   private weather!: WeatherTimeline;
   private weatherViews = new Map<WeatherEvent, WeatherView>();
@@ -67,6 +77,8 @@ export class GameScene extends Phaser.Scene {
     this.gameDays = 0;
     this.running = false;
     this.score = 0;
+    this.nextMilestone = 0;
+    this.lastSecondsLeft = GAME_DURATION_MS / 1000;
     this.weatherViews = new Map();
     this.weather = new WeatherTimeline([
       { event: RAIN, startMs: Phaser.Math.Between(RAIN_START_MIN_MS, RAIN_START_MAX_MS) },
@@ -75,6 +87,9 @@ export class GameScene extends Phaser.Scene {
     this.createHud();
     this.createObjects();
     this.showStartPrompt();
+
+    this.input.keyboard?.on('keydown-M', () => this.toggleMute());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sfx.rainStop());
   }
 
   update(_time: number, delta: number): void {
@@ -98,8 +113,17 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.dayText.setText(formatGameDay(this.gameDays));
+    this.checkMilestone();
+
     const secondsLeft = Math.ceil((GAME_DURATION_MS - this.elapsedMs) / 1000);
-    this.timeLeftText.setText(`남은 시간 ${secondsLeft}초`);
+    if (secondsLeft !== this.lastSecondsLeft) {
+      this.lastSecondsLeft = secondsLeft;
+      this.timeLeftText.setText(`남은 시간 ${secondsLeft}초`);
+      if (secondsLeft <= WARNING_SECONDS && secondsLeft > 0) {
+        this.timeLeftText.setColor('#ff7b7b');
+        sfx.tick();
+      }
+    }
 
     if (this.elapsedMs >= GAME_DURATION_MS) this.finish();
   }
@@ -110,12 +134,14 @@ export class GameScene extends Phaser.Scene {
 
     for (const event of ended) {
       event.onEnd?.(ctx);
+      if (event.id === 'rain') sfx.rainStop();
       this.weatherViews.get(event)?.destroy();
       this.weatherViews.delete(event);
     }
     for (const event of started) {
       this.weatherViews.set(event, createWeatherView(this, event));
       event.onStart?.(ctx);
+      if (event.id === 'rain') sfx.rainStart();
     }
   }
 
@@ -148,19 +174,19 @@ export class GameScene extends Phaser.Scene {
 
   private createHud(): void {
     this.dayText = this.add
-      .text(GAME_WIDTH / 2, 48, formatGameDay(0), { ...TEXT_STYLE, fontSize: '44px', fontStyle: 'bold' })
+      .text(GAME_WIDTH / 2, 48, formatGameDay(0), { ...TEXT_STYLE, fontFamily: FONT_BOLD, fontSize: FONT_SIZE.counter })
       .setOrigin(0.5);
-    this.scoreText = this.add.text(24, 20, '', { ...TEXT_STYLE, fontSize: '20px' });
+    this.scoreText = this.add.text(24, 20, '', { ...TEXT_STYLE, fontSize: FONT_SIZE.body });
     this.timeLeftText = this.add
-      .text(GAME_WIDTH - 24, 20, `남은 시간 ${GAME_DURATION_MS / 1000}초`, { ...TEXT_STYLE, fontSize: '20px' })
+      .text(GAME_WIDTH - 24, 20, `남은 시간 ${GAME_DURATION_MS / 1000}초`, { ...TEXT_STYLE, fontSize: FONT_SIZE.body })
       .setOrigin(1, 0);
     this.feedbackText = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 80, '', { ...TEXT_STYLE, fontSize: '24px' })
+      .text(GAME_WIDTH / 2, GAME_HEIGHT - 80, '', { ...TEXT_STYLE, fontSize: FONT_SIZE.body })
       .setOrigin(0.5);
     this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT - 36, '아직 썩지 않은 쓰레기를 클릭해서 수거하세요!', {
         ...TEXT_STYLE,
-        fontSize: '16px',
+        fontSize: FONT_SIZE.body,
         color: '#a8c5b5',
       })
       .setOrigin(0.5);
@@ -194,13 +220,23 @@ export class GameScene extends Phaser.Scene {
       .setInteractive()
       .setDepth(100);
     const prompt = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, '클릭해서 시작', { ...TEXT_STYLE, fontSize: '36px' })
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, '클릭해서 시작', { ...TEXT_STYLE, fontFamily: FONT_BOLD, fontSize: FONT_SIZE.title })
       .setOrigin(0.5)
       .setDepth(101);
+    const hint = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 140, 'M 키: 소리 켜기/끄기', { ...TEXT_STYLE, fontSize: FONT_SIZE.body, color: '#a8c5b5' })
+      .setOrigin(0.5)
+      .setDepth(101);
+    // 시작 문구가 깜빡이면 "누르라는 거구나"가 바로 읽힌다
+    this.tweens.add({ targets: prompt, alpha: 0.3, duration: 600, yoyo: true, repeat: -1 });
 
     overlay.once(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
       overlay.destroy();
       prompt.destroy();
+      hint.destroy();
+      // 브라우저 정책상 소리는 사용자 클릭 이후에만 낼 수 있다
+      sfx.unlock();
+      sfx.start();
       this.running = true;
     });
   }
@@ -212,6 +248,8 @@ export class GameScene extends Phaser.Scene {
       case 'intact':
         entity.collected = true;
         entity.view.playCollected();
+        sfx.collect();
+        this.popScore(entity.view.x, entity.view.y, SCORE_COLLECT);
         this.addScore(SCORE_COLLECT, `${entity.def.name} 수거!`);
         break;
       case 'decaying':
@@ -219,6 +257,9 @@ export class GameScene extends Phaser.Scene {
         if (entity.penalized) return;
         entity.penalized = true;
         entity.view.playWrong();
+        sfx.wrong();
+        this.cameras.main.shake(160, 0.006);
+        this.popScore(entity.view.x, entity.view.y, SCORE_WRONG);
         this.addScore(SCORE_WRONG, `${entity.def.name}은(는) 이미 썩고 있어요`);
         break;
       case 'gone':
@@ -239,18 +280,71 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: this.feedbackText, alpha: 0, delay: 700, duration: 400 });
   }
 
+  /** 클릭한 자리에서 "+10" / "-5"가 튀어올랐다 사라진다 */
+  private popScore(x: number, y: number, delta: number): void {
+    const text = this.add
+      .text(x, y - 20, `${delta > 0 ? '+' : ''}${delta}`, {
+        ...TEXT_STYLE,
+        fontFamily: FONT_BOLD,
+        fontSize: FONT_SIZE.title,
+        color: delta > 0 ? '#7CFC9A' : '#ff7b7b',
+        stroke: '#000000',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(HUD_DEPTH);
+    this.tweens.add({
+      targets: text,
+      y: y - 80,
+      alpha: 0,
+      duration: 700,
+      ease: 'Cubic.easeOut',
+      onComplete: () => text.destroy(),
+    });
+  }
+
+  /** 1년·10년·50년을 넘는 순간 카운터를 크게 튕겨서 "시간이 이만큼 흘렀다"를 체감시킨다 */
+  private checkMilestone(): void {
+    const target = MILESTONE_YEARS[this.nextMilestone];
+    if (target === undefined || this.gameDays < target * DAYS_PER_YEAR) return;
+    this.nextMilestone++;
+    this.tweens.killTweensOf(this.dayText);
+    this.dayText.setScale(1).setColor('#f4d03f');
+    this.tweens.add({
+      targets: this.dayText,
+      scale: 1.35,
+      duration: 120,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+      onComplete: () => this.dayText.setColor('#ffffff'),
+    });
+  }
+
+  private toggleMute(): void {
+    const muted = sfx.toggleMute();
+    this.feedbackText.setText(muted ? '🔇 소리 끔' : '🔊 소리 켬').setColor('#ffffff').setAlpha(1);
+    this.tweens.killTweensOf(this.feedbackText);
+    this.tweens.add({ targets: this.feedbackText, alpha: 0, delay: 700, duration: 400 });
+  }
+
   private updateScoreText(): void {
     this.scoreText.setText(`점수 ${this.score}`);
   }
 
   private finish(): void {
     this.running = false;
+    sfx.rainStop();
+    sfx.end();
     const toItem = (e: ObjectEntity) => ({ name: e.def.name, decomposeDays: e.def.decomposeDays });
     const data: ResultData = {
       score: this.score,
       remaining: this.entities.filter((e) => !e.collected && e.state !== 'gone').map(toItem),
       collected: this.entities.filter((e) => e.collected).map(toItem),
     };
-    this.scene.start('ResultScene', data);
+    // 바로 넘기지 않고 잠깐 어두워지면서 "끝났다"는 여운을 준다
+    this.cameras.main.fadeOut(600, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.start('ResultScene', data);
+    });
   }
 }

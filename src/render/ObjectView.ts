@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FONT, FONT_SIZE } from '../config/fonts';
 import type { ObjectDef } from '../config/objects';
 import type { DecayState } from '../logic/decay';
 
@@ -46,8 +47,8 @@ export class RectObjectView implements ObjectView {
       .setStrokeStyle(2, 0x000000, 0.4);
     const label = scene.add
       .text(0, OBJECT_SIZE / 2 + 16, def.name, {
-        fontFamily: 'sans-serif',
-        fontSize: '16px',
+        fontFamily: FONT,
+        fontSize: FONT_SIZE.body,
         color: '#ffffff',
       })
       .setOrigin(0.5);

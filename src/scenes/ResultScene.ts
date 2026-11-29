@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { END_GAME_YEARS, GAME_WIDTH } from '../config/game';
 import { formatDuration } from '../config/objects';
+import { FONT, FONT_BOLD, FONT_SIZE } from '../config/fonts';
 
 export interface ResultItem {
   name: string;
@@ -16,7 +17,7 @@ export interface ResultData {
 }
 
 const TEXT_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: 'sans-serif',
+  fontFamily: FONT,
   color: '#ffffff',
 };
 
@@ -29,8 +30,9 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: ResultData): void {
     const cx = GAME_WIDTH / 2;
+    this.cameras.main.fadeIn(400, 0, 0, 0);
 
-    this.add.text(cx, 40, `점수 ${data.score}`, { ...TEXT_STYLE, fontSize: '28px', color: '#7CFC9A' }).setOrigin(0.5);
+    this.add.text(cx, 40, `점수 ${data.score}`, { ...TEXT_STYLE, fontFamily: FONT_BOLD, fontSize: FONT_SIZE.title, color: '#7CFC9A' }).setOrigin(0.5);
 
     let y = 100;
     y = this.addSection(
@@ -43,7 +45,7 @@ export class ResultScene extends Phaser.Scene {
     y = this.addSection(y + 24, '수거 완료', '#a8c5b5', data.collected, '수거한 사물이 없어요');
 
     const retry = this.add
-      .text(cx, Math.max(y + 40, 540), '[ 다시 하기 ]', { ...TEXT_STYLE, fontSize: '24px', color: '#f4d03f' })
+      .text(cx, Math.max(y + 40, 540), '[ 다시 하기 ]', { ...TEXT_STYLE, fontSize: FONT_SIZE.body, color: '#f4d03f' })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
     retry.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.scene.start('GameScene'));
@@ -52,14 +54,14 @@ export class ResultScene extends Phaser.Scene {
   /** 제목 + "이름 — 실제 분해 기간 N" 목록을 그리고, 다음 섹션이 시작할 y를 돌려준다. */
   private addSection(y: number, title: string, titleColor: string, items: ResultItem[], emptyText: string): number {
     const cx = GAME_WIDTH / 2;
-    this.add.text(cx, y, title, { ...TEXT_STYLE, fontSize: '24px', fontStyle: 'bold', color: titleColor }).setOrigin(0.5);
+    this.add.text(cx, y, title, { ...TEXT_STYLE, fontFamily: FONT_BOLD, fontSize: FONT_SIZE.body, color: titleColor }).setOrigin(0.5);
     y += 44;
 
     const lines = items.length > 0
       ? items.map((item) => `${item.name} — 실제 분해 기간 ${formatDuration(item.decomposeDays)}`)
       : [emptyText];
     for (const line of lines) {
-      this.add.text(cx, y, line, { ...TEXT_STYLE, fontSize: '20px' }).setOrigin(0.5);
+      this.add.text(cx, y, line, { ...TEXT_STYLE, fontSize: FONT_SIZE.body }).setOrigin(0.5);
       y += LINE_HEIGHT;
     }
     return y;
