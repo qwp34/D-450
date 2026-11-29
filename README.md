@@ -49,6 +49,9 @@ npm run preview  # 빌드 결과 미리보기
 ## 폴더 구조
 
 ```
+art-src/                  # AI 생성 원본 이미지 (재처리용)
+public/sprites/           # 게임에서 쓰는 32px 스프라이트시트
+tools/sprite_from_ai.py   # AI 원본 → 픽셀 스프라이트 정리 스크립트
 src/
 ├── main.ts               # 폰트 로드 후 Phaser.Game 생성, 씬 등록
 ├── audio/
@@ -63,7 +66,8 @@ src/
 │   ├── decay.ts          # 일수 → 멀쩡/부패중/소멸 상태 판정
 │   └── weather.ts        # WeatherEvent 인터페이스, 비(RAIN) 정의, 예약/진행 관리(WeatherTimeline)
 ├── render/
-│   ├── ObjectView.ts     # 사물의 "보이는 부분"만 담당 (현재는 색깔 네모)
+│   ├── ObjectView.ts     # 사물 렌더링 인터페이스 + 색깔 네모 구현, 스프라이트/네모 선택
+│   ├── SpriteObjectView.ts # 4프레임 도트 스프라이트 구현, 스프라이트 목록
 │   └── WeatherView.ts    # 날씨 연출 (빗방울 파티클, 상단 문구)
 └── scenes/
     ├── GameScene.ts      # 게임 루프: 시간 진행, 날씨 적용, 상태 갱신, 클릭/점수 처리
@@ -79,13 +83,32 @@ src/
 2. `GameScene.create()`의 `WeatherTimeline` 예약 목록에 넣는다. 여러 날씨가 겹치면 배율은 곱해진다.
 3. 파티클 등 연출이 필요하면 `src/render/WeatherView.ts`의 `createWeatherEffect()`에 이벤트 `id`별로 추가한다.
 
-### 도트 스프라이트로 교체하기
+### 도트 스프라이트 추가하기
 
-`GameScene`은 `ObjectView` 인터페이스(`x`/`y`, `setDecayState`, `onClick`, `playCollected`, `playWrong`, `moveTo`, `destroy`)만 사용한다.
-스프라이트로 바꾸려면:
+사물마다 `public/sprites/{id}.png` 가 있으면 도트로, 없으면 색깔 네모로 그려진다. 한 개씩 완성하는 대로 교체하면 된다.
 
-1. `GameScene`에 `preload()`를 추가해 스프라이트시트를 로드한다 (키는 `ObjectDef.id` 사용 권장).
-2. `src/render/`에 `ObjectView`를 구현한 `SpriteObjectView`를 만든다 (예: 상태별 프레임 전환).
-3. `src/render/ObjectView.ts`의 `createObjectView()`가 새 클래스를 반환하도록 바꾼다.
+- 규격: 32×32 프레임 4개를 가로로 붙인 128×32 PNG, 투명 배경
+- 프레임: **멀쩡 → 낡음 → 부패중 → 거의 사라짐**. 분해 진행률(`분해 나이 ÷ 분해 기간`)을 4등분해서 고른다
+- 캔·페트병은 100년 안에 분해되지 않으므로 "썩는" 대신 "바래고 찌그러지는" 4단계로 그린다
 
-게임 로직(`GameScene`, `logic/`)은 수정할 필요가 없다.
+#### AI 이미지로 만들기
+
+1. 이미지 생성 AI에 **마젠타(#FF00FF) 배경, 4프레임 가로 한 줄, 같은 칸 크기**로 요청한다. 두 번째 사물부터는 `art-src/banana.png` 를 첨부해 스타일을 맞춘다.
+2. 원본을 `art-src/{id}.png` 로 저장하고 정리 스크립트를 돌린다 (Python + Pillow):
+   ```bash
+   python3 tools/sprite_from_ai.py art-src/{id}.png public/sprites/{id}.png
+   ```
+   배경 제거 → 모든 프레임을 같은 영역으로 자르기 → 16색으로 정리 → 32×32 격자에 다수결로 찍기.
+3. `src/render/SpriteObjectView.ts` 의 `SPRITE_IDS` 에 id를 추가한다.
+
+| 사물 | 스프라이트 |
+| --- | --- |
+| 바나나껍질 | ✅ |
+| 신문지 | ⬜ |
+| 비닐봉지 | ⬜ |
+| 알루미늄캔 | ⬜ |
+| 페트병 | ⬜ |
+
+#### 직접 만든 스프라이트로 바꾸기
+
+`GameScene` 은 `ObjectView` 인터페이스만 사용한다. 렌더링 방식을 바꾸려면 `ObjectView` 를 구현한 클래스를 만들고 `createObjectView()` 에서 고르면 된다. 게임 로직(`GameScene`, `logic/`)은 수정할 필요가 없다.

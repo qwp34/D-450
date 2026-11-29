@@ -17,6 +17,7 @@ import { elapsedMsToGameDays, formatGameDay } from '../logic/time';
 import { DAYS_PER_YEAR } from '../config/objects';
 import { RAIN, WeatherTimeline, type WeatherContext, type WeatherEvent } from '../logic/weather';
 import { createObjectView, OBJECT_SIZE, type ObjectView } from '../render/ObjectView';
+import { preloadObjectSprites } from '../render/SpriteObjectView';
 import { createWeatherView, type WeatherView } from '../render/WeatherView';
 import type { ResultData } from './ResultScene';
 
@@ -71,6 +72,10 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
+  preload(): void {
+    preloadObjectSprites(this);
+  }
+
   create(): void {
     this.entities = [];
     this.elapsedMs = 0;
@@ -105,6 +110,7 @@ export class GameScene extends Phaser.Scene {
     for (const entity of this.entities) {
       if (entity.collected || entity.state === 'gone') continue;
       entity.ageDays += deltaDays * this.weather.decaySpeedMultiplier(entity.def);
+      entity.view.setDecayProgress(entity.ageDays / entity.def.decomposeDays);
       const next = getDecayState(entity.ageDays, entity.def.decomposeDays);
       if (next !== entity.state) {
         entity.state = next;

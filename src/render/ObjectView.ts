@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { OBJECT_SIZE } from '../config/game';
 import { FONT, FONT_SIZE } from '../config/fonts';
 import type { ObjectDef } from '../config/objects';
 import type { DecayState } from '../logic/decay';
+import { SpriteObjectView, spriteKey } from './SpriteObjectView';
 
 /**
  * 사물 하나의 "보이는 부분"만 담당하는 인터페이스.
@@ -16,6 +18,11 @@ export interface ObjectView {
   readonly y: number;
   /** 분해 상태에 맞게 외형을 갱신 */
   setDecayState(state: DecayState): void;
+  /**
+   * 분해 진행률(0 = 새것, 1 = 완전 분해)을 매 프레임 전달받는다.
+   * 스프라이트는 이 값으로 부패 프레임을 고른다. 네모는 무시.
+   */
+  setDecayProgress(progress: number): void;
   /** 클릭 콜백 등록 */
   onClick(handler: () => void): void;
   /** 수거 성공 연출 후 화면에서 제거 */
@@ -27,7 +34,7 @@ export interface ObjectView {
   destroy(): void;
 }
 
-export const OBJECT_SIZE = 96;
+export { OBJECT_SIZE };
 
 /** 프로토타입용: 색깔 네모 + 이름 라벨 */
 export class RectObjectView implements ObjectView {
@@ -84,6 +91,10 @@ export class RectObjectView implements ObjectView {
     }
   }
 
+  setDecayProgress(_progress: number): void {
+    // 네모는 3단계 상태만 표현한다
+  }
+
   onClick(handler: () => void): void {
     this.rect.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, handler);
   }
@@ -127,12 +138,17 @@ export class RectObjectView implements ObjectView {
   }
 }
 
-/** 렌더링 구현 선택 지점. 스프라이트로 교체할 때 여기만 바꾼다. */
+/**
+ * 렌더링 구현 선택 지점.
+ * public/sprites/{id}.png 가 로드돼 있으면 도트 스프라이트, 없으면 색깔 네모로 그린다.
+ * 그래서 도트를 한 개씩 완성하는 대로 SPRITE_IDS에 추가하면 된다.
+ */
 export function createObjectView(
   scene: Phaser.Scene,
   def: ObjectDef,
   x: number,
   y: number,
 ): ObjectView {
+  if (scene.textures.exists(spriteKey(def.id))) return new SpriteObjectView(scene, def, x, y);
   return new RectObjectView(scene, def, x, y);
 }
