@@ -56,7 +56,7 @@ export class RectObjectView implements ObjectView {
       .text(0, OBJECT_SIZE / 2 + 16, def.name, {
         fontFamily: FONT,
         fontSize: FONT_SIZE.body,
-        color: '#ffffff',
+        stroke: '#24353b', strokeThickness: 3, color: '#ffffff',
       })
       .setOrigin(0.5);
 

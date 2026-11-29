@@ -38,6 +38,8 @@ interface ObjectEntity {
 const TEXT_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   fontFamily: FONT,
   color: '#ffffff',
+  stroke: '#24353b',
+  strokeThickness: 4,
 };
 
 /** 카운터가 이 연수를 넘는 순간 "쿵" 하고 강조한다 */
@@ -73,6 +75,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    this.load.image('beach', 'backgrounds/beach.png');
     preloadObjectSprites(this);
   }
 
@@ -89,6 +92,7 @@ export class GameScene extends Phaser.Scene {
       { event: RAIN, startMs: Phaser.Math.Between(RAIN_START_MIN_MS, RAIN_START_MAX_MS) },
     ]);
 
+    this.add.image(0, 0, 'beach').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(-1);
     this.createHud();
     this.createObjects();
     this.showStartPrompt();

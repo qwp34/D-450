@@ -43,7 +43,7 @@ export class SpriteObjectView implements ObjectView {
     this.scene = scene;
     this.sprite = scene.add.sprite(0, 0, spriteKey(def.id), 0).setScale(SCALE);
     const label = scene.add
-      .text(0, OBJECT_SIZE / 2 + 16, def.name, { fontFamily: FONT, fontSize: FONT_SIZE.body, color: '#ffffff' })
+      .text(0, OBJECT_SIZE / 2 + 16, def.name, { fontFamily: FONT, fontSize: FONT_SIZE.body, stroke: '#24353b', strokeThickness: 3, color: '#ffffff' })
       .setOrigin(0.5);
     this.container = scene.add.container(x, y, [this.sprite, label]);
     // 투명한 부분을 눌러도 수거되게 프레임 전체를 클릭 영역으로 쓴다
