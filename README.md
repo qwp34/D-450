@@ -54,6 +54,7 @@ npm run preview  # 빌드 결과 미리보기
 art-src/                  # AI 생성 원본 이미지 (재처리용)
 public/sprites/           # 게임에서 쓰는 32px 스프라이트시트
 tools/sprite_from_ai.py   # AI 원본 → 픽셀 스프라이트 정리 스크립트
+tools/restyle_sprites.py  # 스프라이트 외곽선·톤을 배경 화풍에 맞춤
 src/
 ├── main.ts               # 폰트 로드 후 Phaser.Game 생성, 씬 등록
 ├── audio/
@@ -101,7 +102,15 @@ src/
    python3 tools/sprite_from_ai.py art-src/{id}.png public/sprites/{id}.png
    ```
    배경 제거 → 모든 프레임을 같은 영역으로 자르기 → 16색으로 정리 → 32×32 격자에 다수결로 찍기.
-3. `src/render/SpriteObjectView.ts` 의 `SPRITE_IDS` 에 id를 추가한다.
+3. 해변 화풍에 맞게 톤을 정리한다:
+   ```bash
+   cp public/sprites/{id}.png art-src/sprites-raw/{id}.png   # 원본 보관
+   python3 tools/restyle_sprites.py {id}
+   ```
+   새까만 외곽선 → 배경 외곽선 갈색(#4A3022), 나머지 픽셀은 모래색을 12% 섞어 같은 햇빛을 받는 느낌으로. 항상 `art-src/sprites-raw/` 원본에서 다시 만들어서 여러 번 돌려도 결과가 같다.
+4. `src/render/SpriteObjectView.ts` 의 `SPRITE_IDS` 에 id를 추가한다.
+
+게임 안에서는 사물마다 바닥 접지 그림자(부패할수록 작아짐)가 깔리고, 햇빛 오버레이가 쓰레기 위·파라솔 아래에 깔려 배경과 같은 조명을 받는다.
 
 | 사물 | 스프라이트 |
 | --- | --- |

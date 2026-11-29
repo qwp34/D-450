@@ -102,8 +102,10 @@ export class GameScene extends Phaser.Scene {
     ]);
 
     this.add.image(0, 0, 'beach').setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(-1);
+    // 햇빛은 쓰레기(depth 0)보다 위에 깔아서 배경과 같은 빛을 받게 한다.
+    // 파라솔(depth 2)보다는 아래라 파라솔은 원래 색 그대로.
     this.sunlight = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xffbc78)
-      .setOrigin(0).setDepth(-0.8);
+      .setOrigin(0).setDepth(1);
     this.parasolShadow = this.add.ellipse(590, 548, 265, 58, 0x594637, 0.19)
       .setDepth(-0.5);
     this.updateSunlight();

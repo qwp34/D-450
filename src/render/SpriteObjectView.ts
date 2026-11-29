@@ -32,16 +32,26 @@ export function preloadObjectSprites(scene: Phaser.Scene): void {
 /** 32px 도트를 OBJECT_SIZE(64px)로 정수배 확대. pixelArt 모드라 흐려지지 않는다. */
 const SCALE = OBJECT_SIZE / FRAME_SIZE;
 
+/**
+ * 바닥 접지 그림자. 그림자가 없으면 사물이 모래 위에 "붙어" 보이지 않고 떠 보인다.
+ * 부패할수록 사물이 납작해지고 작아지므로 프레임마다 그림자 크기도 줄인다.
+ */
+const SHADOW_COLOR = 0x5a3a22;
+const SHADOW_ALPHA = 0.3;
+const SHADOW_SCALE_BY_FRAME = [1, 1, 0.8, 0.45] as const;
+
 export class SpriteObjectView implements ObjectView {
   private readonly scene: Phaser.Scene;
   private readonly container: Phaser.GameObjects.Container;
   private readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly shadow: Phaser.GameObjects.Ellipse;
   private frame = 0;
 
   constructor(scene: Phaser.Scene, def: ObjectDef, x: number, y: number) {
     this.scene = scene;
     this.sprite = scene.add.sprite(0, 0, spriteKey(def.id), 0).setScale(SCALE);
-    this.container = scene.add.container(x, y, [this.sprite]);
+    this.shadow = scene.add.ellipse(0, OBJECT_SIZE * 0.26, OBJECT_SIZE * 0.72, OBJECT_SIZE * 0.2, SHADOW_COLOR, SHADOW_ALPHA);
+    this.container = scene.add.container(x, y, [this.shadow, this.sprite]);
     // 빈 픽셀로 정답 위치를 알아낼 수 없게 현재 프레임의 알파를 검사한다.
     this.sprite.setInteractive({ pixelPerfect: true, alphaTolerance: 96 });
   }
@@ -74,6 +84,7 @@ export class SpriteObjectView implements ObjectView {
     if (next === this.frame) return;
     this.frame = next;
     this.sprite.setFrame(next);
+    this.shadow.setScale(SHADOW_SCALE_BY_FRAME[next] ?? 1);
     // 프레임이 바뀌는 순간 살짝 주저앉아서 "변했다"가 눈에 들어오게
     this.scene.tweens.add({
       targets: this.sprite,
